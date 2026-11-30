@@ -15,6 +15,7 @@ export interface Doc {
   content: string
   folderId?: number | null
   wordCount?: number
+  unreadComments?: number
   createdAt: string
   updatedAt: string
 }
@@ -25,4 +26,22 @@ export interface Revision {
   title: string
   content?: string
   createdAt: string
+}
+
+export interface CommentAuthor {
+  id: number
+  name: string
+  avatar?: string
+}
+
+export interface Comment {
+  id: number | string
+  docId: number
+  parentId: number | string | null
+  body: string
+  anchorQuote: string
+  anchorOffset: number
+  status: 'open' | 'resolved'
+  createdAt: string
+  author: CommentAuthor
 }

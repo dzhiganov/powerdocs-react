@@ -3,6 +3,8 @@ import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
+import { commentHighlights, setCommentHighlights } from '../features/comments'
+import type { CommentColor, Highlight } from '../features/comments'
 
 export interface Selection {
   from: number
@@ -13,15 +15,30 @@ interface Props {
   value: string
   onChange: (value: string) => void
   onSelectionChange?: (selection: Selection) => void
+  highlights?: Highlight[]
+  highlightColor?: CommentColor
+  onHighlightClick?: (commentId: string) => void
+  // scrolls to a range; the nonce lets the same range be jumped to twice
+  jumpTo?: (Selection & { nonce: number }) | null
 }
 
-export default function MarkdownEditor({ value, onChange, onSelectionChange }: Props) {
+export default function MarkdownEditor({
+  value,
+  onChange,
+  onSelectionChange,
+  highlights = [],
+  highlightColor = 'yellow',
+  onHighlightClick,
+  jumpTo,
+}: Props) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
   const onSelectionRef = useRef(onSelectionChange)
   onChangeRef.current = onChange
   onSelectionRef.current = onSelectionChange
+  const onHighlightClickRef = useRef(onHighlightClick)
+  onHighlightClickRef.current = onHighlightClick
 
   useEffect(() => {
     if (!host.current) return
@@ -35,6 +52,14 @@ export default function MarkdownEditor({ value, onChange, onSelectionChange }: P
           keymap.of([...defaultKeymap, ...historyKeymap]),
           markdown(),
           EditorView.lineWrapping,
+          commentHighlights,
+          EditorView.domEventHandlers({
+            click: (event) => {
+              const el = (event.target as HTMLElement).closest('[data-comment-id]')
+              const id = el?.getAttribute('data-comment-id')
+              if (id) onHighlightClickRef.current?.(id)
+            },
+          }),
           EditorView.theme({
             '&': { height: '100%', backgroundColor: 'transparent', color: 'inherit' },
             '.cm-content': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: '14px', padding: '16px 0' },
@@ -66,6 +91,17 @@ export default function MarkdownEditor({ value, onChange, onSelectionChange }: P
       view.dispatch({ changes: { from: 0, to: current.length, insert: value } })
     }
   }, [value])
+
+  useEffect(() => {
+    viewRef.current?.dispatch({ effects: setCommentHighlights.of({ highlights, color: highlightColor }) })
+  }, [highlights, highlightColor, value])
+
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || !jumpTo) return
+    const to = Math.min(jumpTo.to, view.state.doc.length)
+    view.dispatch({ effects: EditorView.scrollIntoView(Math.min(jumpTo.from, to), { y: 'center' }) })
+  }, [jumpTo])
 
   return <div ref={host} className="h-full min-h-[480px]" />
 }

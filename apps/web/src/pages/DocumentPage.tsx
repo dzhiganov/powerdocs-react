@@ -5,14 +5,16 @@ import { api } from '../api'
 import Button from '../components/Button'
 import { FolderBadge } from '../components/DocCard'
 import { DocMeta, SaveIndicator } from '../components/EditorStatus'
-import MarkdownEditor from '../components/MarkdownEditor'
+import MarkdownEditor, { Selection } from '../components/MarkdownEditor'
 import MarkdownPreview from '../components/MarkdownPreview'
 import RevisionsPanel from '../components/RevisionsPanel'
+import { buildHighlights, CommentsPanel, useComments } from '../features/comments'
+import type { Comment } from '../features/comments'
 import { useToast } from '../hooks/useToast'
 import type { Doc, Folder } from '../types'
 
 type Mode = 'edit' | 'preview'
-type SidePanel = 'history' | null
+type SidePanel = 'comments' | 'history' | null
 
 export default function DocumentPage() {
   const { id } = useParams()
@@ -26,7 +28,11 @@ export default function DocumentPage() {
   const [content, setContent] = useState('')
   const [folderId, setFolderId] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('edit')
-  const [sidePanel, setSidePanel] = useState<SidePanel>(null)
+  const [sidePanel, setSidePanel] = useState<SidePanel>('comments')
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [activeCommentId, setActiveCommentId] = useState<Comment['id'] | null>(null)
+  const [jumpTo, setJumpTo] = useState<{ from: number; to: number; nonce: number } | null>(null)
+  const commentsState = useComments(docId)
   const [revisionsKey, setRevisionsKey] = useState(0)
 
   const [isLoading, setIsLoading] = useState(true)
@@ -133,6 +139,21 @@ export default function DocumentPage() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [debouncedSave, save])
 
+  const highlights = useMemo(
+    () => buildHighlights(content, commentsState.comments, activeCommentId),
+    [content, commentsState.comments, activeCommentId],
+  )
+
+  function activateComment(comment: Comment) {
+    setActiveCommentId(comment.id)
+    setSidePanel('comments')
+    const range = highlights.find((h) => String(h.commentId) === String(comment.id))
+    if (range) {
+      setMode('edit')
+      setJumpTo({ from: range.from, to: range.to, nonce: Date.now() })
+    }
+  }
+
   async function deleteDoc() {
     if (!window.confirm('Delete this doc?')) return
     try {
@@ -182,6 +203,7 @@ export default function DocumentPage() {
           <Button onClick={() => setMode(mode === 'edit' ? 'preview' : 'edit')}>
             {mode === 'edit' ? 'Preview' : 'Edit'}
           </Button>
+          <Button onClick={() => setSidePanel(sidePanel === 'comments' ? null : 'comments')}>Comments</Button>
           <Button onClick={() => setSidePanel(sidePanel === 'history' ? null : 'history')}>History</Button>
           <button onClick={deleteDoc} className="text-sm text-red-600 hover:text-red-800">
             Delete
@@ -192,7 +214,14 @@ export default function DocumentPage() {
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-auto px-6">
           {mode === 'edit' ? (
-            <MarkdownEditor value={content} onChange={changeContent} />
+            <MarkdownEditor
+              value={content}
+              onChange={changeContent}
+              onSelectionChange={setSelection}
+              highlights={highlights}
+              onHighlightClick={(id) => setActiveCommentId(commentsState.comments.find((c) => String(c.id) === id)?.id ?? null)}
+              jumpTo={jumpTo}
+            />
           ) : (
             <div className="py-6">
               <MarkdownPreview source={content} />
@@ -201,6 +230,15 @@ export default function DocumentPage() {
         </div>
         {sidePanel && (
           <aside className="w-[372px] shrink-0 overflow-auto border-l border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            {sidePanel === 'comments' && (
+              <CommentsPanel
+                comments={commentsState}
+                content={content}
+                selection={mode === 'edit' ? selection : null}
+                activeId={activeCommentId}
+                onActivate={activateComment}
+              />
+            )}
             {sidePanel === 'history' && (
               <RevisionsPanel docId={docId} refreshKey={revisionsKey} onRestore={restoreRevision} />
             )}

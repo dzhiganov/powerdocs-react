@@ -54,6 +54,11 @@ export default function DocCard({ doc, folders, onRename, onDelete, onMove }: Pr
         )}
         <p className="mt-1 truncate text-sm text-[#4a5568] dark:text-gray-400">{excerpt(doc.content)}</p>
         <div className="mt-2 flex items-center gap-2">
+          {!!doc.unreadComments && (
+            <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs text-white" title="Unread comments">
+              {doc.unreadComments} new {doc.unreadComments === 1 ? 'comment' : 'comments'}
+            </span>
+          )}
           <FolderBadge folder={folder} />
           <DocMeta doc={doc} />
         </div>

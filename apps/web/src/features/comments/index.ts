@@ -1,0 +1,6 @@
+export { default as CommentsPanel } from './CommentsPanel'
+export { useComments } from './useComments'
+export { buildHighlights, locate } from './anchoring'
+export { commentHighlights, setCommentHighlights } from './highlights'
+export type { CommentsState } from './useComments'
+export type { Comment, CommentColor, Highlight, TextRange } from './types'
