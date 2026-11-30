@@ -7,10 +7,12 @@ import { FolderBadge } from '../components/DocCard'
 import { DocMeta, SaveIndicator } from '../components/EditorStatus'
 import MarkdownEditor from '../components/MarkdownEditor'
 import MarkdownPreview from '../components/MarkdownPreview'
+import RevisionsPanel from '../components/RevisionsPanel'
 import { useToast } from '../hooks/useToast'
 import type { Doc, Folder } from '../types'
 
 type Mode = 'edit' | 'preview'
+type SidePanel = 'history' | null
 
 export default function DocumentPage() {
   const { id } = useParams()
@@ -24,6 +26,8 @@ export default function DocumentPage() {
   const [content, setContent] = useState('')
   const [folderId, setFolderId] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('edit')
+  const [sidePanel, setSidePanel] = useState<SidePanel>(null)
+  const [revisionsKey, setRevisionsKey] = useState(0)
 
   const [isLoading, setIsLoading] = useState(true)
   const [isError, setIsError] = useState(false)
@@ -70,6 +74,7 @@ export default function DocumentPage() {
       const saved: Doc = await res.json()
       setDoc(saved)
       setSavedAt(new Date())
+      setRevisionsKey((k) => k + 1)
       setSaveError(false)
       setIsDirty(false)
     } catch (err) {
@@ -105,6 +110,15 @@ export default function DocumentPage() {
     setFolderId(next)
     setIsDirty(true)
     debouncedSave()
+  }
+
+  function restoreRevision(rev: { title: string; content: string }) {
+    setTitle(rev.title)
+    setContent(rev.content)
+    latest.current = { ...latest.current, title: rev.title, content: rev.content }
+    debouncedSave.cancel()
+    setIsDirty(true)
+    save()
   }
 
   useEffect(() => {
@@ -168,6 +182,7 @@ export default function DocumentPage() {
           <Button onClick={() => setMode(mode === 'edit' ? 'preview' : 'edit')}>
             {mode === 'edit' ? 'Preview' : 'Edit'}
           </Button>
+          <Button onClick={() => setSidePanel(sidePanel === 'history' ? null : 'history')}>History</Button>
           <button onClick={deleteDoc} className="text-sm text-red-600 hover:text-red-800">
             Delete
           </button>
@@ -184,6 +199,13 @@ export default function DocumentPage() {
             </div>
           )}
         </div>
+        {sidePanel && (
+          <aside className="w-[372px] shrink-0 overflow-auto border-l border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-800">
+            {sidePanel === 'history' && (
+              <RevisionsPanel docId={docId} refreshKey={revisionsKey} onRestore={restoreRevision} />
+            )}
+          </aside>
+        )}
       </div>
     </div>
   )

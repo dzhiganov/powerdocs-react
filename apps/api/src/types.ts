@@ -18,3 +18,11 @@ export interface Doc {
   createdAt: Date
   updatedAt: Date
 }
+
+export interface Revision {
+  id: number
+  docId: number
+  title: string
+  content: string
+  createdAt: Date
+}
