@@ -18,8 +18,8 @@ app.get('/api/health', (_req, res) => res.json({ ok: true }))
 app.use('/api/auth', authRouter)
 app.use('/api/docs', docsRouter)
 app.use('/api/folders', foldersRouter)
-app.use('/api', commentsRouter)
 app.use('/api/public', publicRouter)
+app.use('/api', commentsRouter)
 
 app.use((err: Error, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err)
