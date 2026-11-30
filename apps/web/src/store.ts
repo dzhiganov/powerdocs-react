@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { User } from './types'
+import type { Doc, User } from './types'
 
 interface State {
   user: User | null
@@ -8,6 +8,8 @@ interface State {
   setTheme: (theme: 'light' | 'dark') => void
   sidebarOpen: boolean
   toggleSidebar: () => void
+  docs: Doc[]
+  setDocs: (docs: Doc[]) => void
 }
 
 export const useStore = create<State>((set) => ({
@@ -20,4 +22,6 @@ export const useStore = create<State>((set) => ({
   },
   sidebarOpen: true,
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
+  docs: [],
+  setDocs: (docs) => set({ docs }),
 }))
