@@ -2,13 +2,20 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
 import { drawSelection, EditorView, keymap } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { commentHighlights, setCommentHighlights } from '../features/comments'
 import type { CommentColor, Highlight } from '../features/comments'
 
 export interface Selection {
   from: number
   to: number
+}
+
+export type FormatKind = 'bold' | 'italic' | 'code' | 'link' | 'heading' | 'list' | 'quote'
+
+export interface EditorHandle {
+  format: (kind: FormatKind) => void
+  focus: () => void
 }
 
 interface Props {
@@ -22,15 +29,23 @@ interface Props {
   jumpTo?: (Selection & { nonce: number }) | null
 }
 
-export default function MarkdownEditor({
-  value,
-  onChange,
-  onSelectionChange,
-  highlights = [],
-  highlightColor = 'yellow',
-  onHighlightClick,
-  jumpTo,
-}: Props) {
+const WRAPS: Partial<Record<FormatKind, [string, string]>> = {
+  bold: ['**', '**'],
+  italic: ['_', '_'],
+  code: ['`', '`'],
+  link: ['[', '](https://)'],
+}
+
+const LINE_PREFIX: Partial<Record<FormatKind, string>> = {
+  heading: '## ',
+  list: '- ',
+  quote: '> ',
+}
+
+const MarkdownEditor = forwardRef<EditorHandle, Props>(function MarkdownEditor(
+  { value, onChange, onSelectionChange, highlights = [], highlightColor = 'yellow', onHighlightClick, jumpTo },
+  ref,
+) {
   const host = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const onChangeRef = useRef(onChange)
@@ -39,6 +54,29 @@ export default function MarkdownEditor({
   onSelectionRef.current = onSelectionChange
   const onHighlightClickRef = useRef(onHighlightClick)
   onHighlightClickRef.current = onHighlightClick
+
+  useImperativeHandle(ref, () => ({
+    focus: () => viewRef.current?.focus(),
+    format: (kind) => {
+      const view = viewRef.current
+      if (!view) return
+      const { from, to } = view.state.selection.main
+      const wrap = WRAPS[kind]
+      if (wrap) {
+        const selected = view.state.sliceDoc(from, to)
+        view.dispatch({
+          changes: { from, to, insert: wrap[0] + selected + wrap[1] },
+          selection: { anchor: from + wrap[0].length, head: from + wrap[0].length + selected.length },
+        })
+      } else {
+        const prefix = LINE_PREFIX[kind]
+        if (!prefix) return
+        const line = view.state.doc.lineAt(from)
+        view.dispatch({ changes: { from: line.from, insert: prefix } })
+      }
+      view.focus()
+    },
+  }))
 
   useEffect(() => {
     if (!host.current) return
@@ -104,4 +142,6 @@ export default function MarkdownEditor({
   }, [jumpTo])
 
   return <div ref={host} className="h-full min-h-[480px]" />
-}
+})
+
+export default MarkdownEditor

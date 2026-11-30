@@ -1,3 +1,4 @@
+import classNames from 'classnames'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -108,11 +109,10 @@ export default function DocsPage() {
   })
 
   const chip = (active: boolean) =>
-    `rounded-full px-3 py-1 text-sm ${
-      active
-        ? 'bg-blue-600 text-white'
-        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200'
-    }`
+    classNames('rounded-full px-3 py-1 text-sm', {
+      'bg-blue-600 text-white': active,
+      'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-200': !active,
+    })
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-8">
