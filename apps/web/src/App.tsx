@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
 import { ToastProvider } from './hooks/useToast'
 import DocsPage from './pages/DocsPage'
+import DocumentPage from './pages/DocumentPage'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 
@@ -16,6 +17,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route element={<Layout />}>
               <Route path="/" element={<DocsPage />} />
+              <Route path="/docs/:id" element={<DocumentPage />} />
             </Route>
           </Route>
         </Routes>

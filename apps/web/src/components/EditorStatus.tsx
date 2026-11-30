@@ -9,3 +9,31 @@ export function DocMeta({ doc }: { doc: Doc }) {
     </span>
   )
 }
+
+interface SaveIndicatorProps {
+  isSaving: boolean
+  isDirty: boolean
+  hasError: boolean
+  savedAt: Date | null
+}
+
+export function SaveIndicator({ isSaving, isDirty, hasError, savedAt }: SaveIndicatorProps) {
+  let text = 'Saved'
+  let color = 'text-gray-500 dark:text-gray-400'
+  if (hasError) {
+    text = 'Save failed, retrying on next change'
+    color = 'text-red-600'
+  } else if (isSaving) {
+    text = 'Saving...'
+  } else if (isDirty) {
+    text = 'Unsaved changes'
+    color = 'text-amber-600'
+  } else if (savedAt) {
+    text = `Saved at ${savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+  }
+  return (
+    <span className={`text-xs ${color}`} data-testid="save-indicator">
+      {text}
+    </span>
+  )
+}
