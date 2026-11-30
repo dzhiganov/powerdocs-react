@@ -108,7 +108,7 @@ async function main() {
     '# Caching strategy\n\nWe cache everything forever.\n',
     '# Caching strategy\n\nWe cache everything forever. Then we regret it.\n\n## What we cache today\n\n- Rendered doc pages\n',
   ])
-  const onboardingDoc = await makeDoc('Onboarding checklist', onboarding, product.id, ['# Onboarding checklist\n\nTODO\n'], {
+  const onboardingDoc = await makeDoc('Onboarding checklist', onboarding, product.id, ['# Onboarding checklist\n\nDraft in progress.\n'], {
     published: true,
     slug: 'onboarding-checklist',
   })
