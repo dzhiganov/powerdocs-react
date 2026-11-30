@@ -15,6 +15,8 @@ export interface Doc {
   title: string
   content: string
   folderId: number | null
+  published: boolean
+  slug: string | null
   createdAt: Date
   updatedAt: Date
 }

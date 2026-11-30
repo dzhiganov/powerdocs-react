@@ -37,6 +37,8 @@ model Doc {
   folder    Folder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  published Boolean  @default(false)
+  slug      String?  @unique
   revisions Revision[]
   comments  Comment[]
   reads     DocRead[]

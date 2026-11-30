@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireAuth } from '../middleware/auth.js'
 import { prisma } from '../prisma.js'
+import { makeSlug } from '../slug.js'
 
 export const docsRouter = Router()
 docsRouter.use(requireAuth)
@@ -10,6 +11,8 @@ function toDoc(d: {
   title: string
   content: string
   folderId: number | null
+  published: boolean
+  slug: string | null
   createdAt: Date
   updatedAt: Date
 }) {
@@ -18,6 +21,8 @@ function toDoc(d: {
     title: d.title,
     content: d.content,
     folderId: d.folderId,
+    published: d.published,
+    slug: d.slug,
     createdAt: d.createdAt,
     updatedAt: d.updatedAt,
   }
@@ -108,4 +113,23 @@ docsRouter.get('/:id/revisions/:revisionId', async (req, res) => {
   const revision = await prisma.revision.findFirst({ where: { id: Number(req.params.revisionId), docId: id } })
   if (!revision) return res.status(404).json({ error: 'Revision not found' })
   res.json(revision)
+})
+
+docsRouter.post('/:id/publish', async (req, res) => {
+  const id = Number(req.params.id)
+  const existing = await prisma.doc.findFirst({ where: { id, userId: req.userId } })
+  if (!existing) return res.status(404).json({ error: 'Doc not found' })
+  const doc = await prisma.doc.update({
+    where: { id },
+    data: { published: true, slug: existing.slug ?? makeSlug(existing.title) },
+  })
+  res.json(toDoc(doc))
+})
+
+docsRouter.post('/:id/unpublish', async (req, res) => {
+  const id = Number(req.params.id)
+  const result = await prisma.doc.updateMany({ where: { id, userId: req.userId }, data: { published: false } })
+  if (!result.count) return res.status(404).json({ error: 'Doc not found' })
+  const doc = await prisma.doc.findUniqueOrThrow({ where: { id } })
+  res.json(toDoc(doc))
 })
