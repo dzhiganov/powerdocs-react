@@ -29,7 +29,9 @@ export default function Layout() {
           </Link>
         </div>
         <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-300">
-          <span>{user?.name}</span>
+          <Link to="/settings" className="hover:text-gray-900 dark:hover:text-white">
+            {user?.avatar} {user?.name}
+          </Link>
           <button onClick={logout} className="hover:text-gray-900 dark:hover:text-white">
             Log out
           </button>

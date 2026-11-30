@@ -6,6 +6,7 @@ import DocsPage from './pages/DocsPage'
 import DocumentPage from './pages/DocumentPage'
 import PublicDocPage from './pages/PublicDocPage'
 import LoginPage from './pages/LoginPage'
+import SettingsPage from './pages/SettingsPage'
 import SignupPage from './pages/SignupPage'
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<DocsPage />} />
               <Route path="/docs/:id" element={<DocumentPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
           </Route>
         </Routes>

@@ -2,6 +2,10 @@ export interface User {
   id: number
   email: string
   name: string
+  commentColor?: string
+  avatar?: string
+  theme?: 'light' | 'dark'
+  createdAt?: string
 }
 
 export interface Folder {

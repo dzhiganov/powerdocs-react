@@ -5,7 +5,7 @@ import { prisma } from '../prisma.js'
 export const commentsRouter = Router()
 commentsRouter.use(requireAuth)
 
-const authorSelect = { select: { id: true, name: true } }
+const authorSelect = { select: { id: true, name: true, avatar: true } }
 
 function ownDoc(docId: number, userId: number) {
   return prisma.doc.findFirst({ where: { id: docId, userId } })

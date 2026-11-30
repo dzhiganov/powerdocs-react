@@ -17,8 +17,26 @@ function setSession(res: import('express').Response, userId: number) {
   })
 }
 
-function publicUser(u: { id: number; email: string; name: string }) {
-  return { id: u.id, email: u.email, name: u.name }
+const COLORS = ['yellow', 'blue', 'green', 'pink', 'purple']
+
+function publicUser(u: {
+  id: number
+  email: string
+  name: string
+  commentColor: string
+  avatar: string
+  theme: string
+  createdAt: Date
+}) {
+  return {
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    commentColor: u.commentColor,
+    avatar: u.avatar,
+    theme: u.theme,
+    createdAt: u.createdAt,
+  }
 }
 
 authRouter.post('/signup', async (req, res) => {
@@ -53,5 +71,25 @@ authRouter.post('/logout', (_req, res) => {
 authRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({ where: { id: req.userId! } })
   if (!user) return res.status(401).json({ error: 'Not logged in' })
+  res.json(publicUser(user))
+})
+
+authRouter.patch('/settings', requireAuth, async (req, res) => {
+  const { commentColor, avatar, theme, name } = req.body ?? {}
+  const data: Record<string, string> = {}
+  if (commentColor !== undefined) {
+    if (!COLORS.includes(commentColor)) return res.status(400).json({ error: 'Unknown colour' })
+    data.commentColor = commentColor
+  }
+  if (avatar !== undefined) {
+    if (typeof avatar !== 'string' || [...avatar].length > 4) return res.status(400).json({ error: 'Pick a single emoji' })
+    data.avatar = avatar
+  }
+  if (theme !== undefined) {
+    if (theme !== 'light' && theme !== 'dark') return res.status(400).json({ error: 'Unknown theme' })
+    data.theme = theme
+  }
+  if (name !== undefined && String(name).trim()) data.name = String(name).trim()
+  const user = await prisma.user.update({ where: { id: req.userId! }, data })
   res.json(publicUser(user))
 })

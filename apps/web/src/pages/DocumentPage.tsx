@@ -10,7 +10,8 @@ import MarkdownPreview from '../components/MarkdownPreview'
 import PublishDialog from '../components/PublishDialog'
 import RevisionsPanel from '../components/RevisionsPanel'
 import { buildHighlights, CommentsPanel, useComments } from '../features/comments'
-import type { Comment } from '../features/comments'
+import type { Comment, CommentColor } from '../features/comments'
+import { useStore } from '../store'
 import { useToast } from '../hooks/useToast'
 import type { Doc, Folder } from '../types'
 
@@ -36,6 +37,7 @@ export default function DocumentPage() {
   const [activeCommentId, setActiveCommentId] = useState<Comment['id'] | null>(null)
   const [jumpTo, setJumpTo] = useState<{ from: number; to: number; nonce: number } | null>(null)
   const commentsState = useComments(docId)
+  const commentColor = (useStore((s) => s.user?.commentColor) ?? 'yellow') as CommentColor
   const [revisionsKey, setRevisionsKey] = useState(0)
 
   const [isLoading, setIsLoading] = useState(true)
@@ -224,6 +226,7 @@ export default function DocumentPage() {
               onChange={changeContent}
               onSelectionChange={setSelection}
               highlights={highlights}
+              highlightColor={commentColor}
               onHighlightClick={(id) => setActiveCommentId(commentsState.comments.find((c) => String(c.id) === id)?.id ?? null)}
               jumpTo={jumpTo}
             />
