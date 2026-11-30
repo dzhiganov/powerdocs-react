@@ -26,3 +26,15 @@ export interface Revision {
   content: string
   createdAt: Date
 }
+
+export interface Comment {
+  id: number
+  docId: number
+  authorId: number
+  parentId: number | null
+  body: string
+  anchorQuote: string
+  anchorOffset: number
+  status: 'open' | 'resolved'
+  createdAt: Date
+}

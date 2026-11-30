@@ -27,8 +27,21 @@ docsRouter.get('/', async (req, res) => {
   const docs = await prisma.doc.findMany({
     where: { userId: req.userId },
     orderBy: { updatedAt: 'desc' },
+    include: { reads: { where: { userId: req.userId } } },
   })
-  res.json(docs.map(toDoc))
+  // comments from other people that are newer than the last time this doc was opened
+  const unread = await Promise.all(
+    docs.map((d) =>
+      prisma.comment.count({
+        where: {
+          docId: d.id,
+          authorId: { not: req.userId },
+          ...(d.reads[0] ? { createdAt: { gt: d.reads[0].readAt } } : {}),
+        },
+      }),
+    ),
+  )
+  res.json(docs.map((d, i) => ({ ...toDoc(d), unreadComments: unread[i] })))
 })
 
 docsRouter.post('/', async (req, res) => {

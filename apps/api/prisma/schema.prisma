@@ -15,6 +15,8 @@ model User {
   createdAt    DateTime @default(now())
   docs         Doc[]
   folders      Folder[]
+  comments     Comment[]
+  reads        DocRead[]
 }
 
 model Folder {
@@ -36,6 +38,8 @@ model Doc {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   revisions Revision[]
+  comments  Comment[]
+  reads     DocRead[]
 }
 
 model Revision {
@@ -47,4 +51,32 @@ model Revision {
   createdAt DateTime @default(now())
 
   @@index([docId, createdAt])
+}
+
+model Comment {
+  id           Int       @id @default(autoincrement())
+  docId        Int
+  doc          Doc       @relation(fields: [docId], references: [id], onDelete: Cascade)
+  authorId     Int
+  author       User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId     Int?
+  parent       Comment?  @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      Comment[] @relation("Replies")
+  body         String
+  anchorQuote  String    @default("")
+  anchorOffset Int       @default(0)
+  status       String    @default("open")
+  createdAt    DateTime  @default(now())
+
+  @@index([docId, createdAt])
+}
+
+model DocRead {
+  userId Int
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  docId  Int
+  doc    Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
+  readAt DateTime @default(now())
+
+  @@id([userId, docId])
 }
