@@ -7,6 +7,7 @@ import { FolderBadge } from '../components/DocCard'
 import { DocMeta, SaveIndicator } from '../components/EditorStatus'
 import MarkdownEditor, { Selection } from '../components/MarkdownEditor'
 import MarkdownPreview from '../components/MarkdownPreview'
+import PublishDialog from '../components/PublishDialog'
 import RevisionsPanel from '../components/RevisionsPanel'
 import { buildHighlights, CommentsPanel, useComments } from '../features/comments'
 import type { Comment } from '../features/comments'
@@ -29,6 +30,8 @@ export default function DocumentPage() {
   const [folderId, setFolderId] = useState<number | null>(null)
   const [mode, setMode] = useState<Mode>('edit')
   const [sidePanel, setSidePanel] = useState<SidePanel>('comments')
+  const [showPublish, setShowPublish] = useState(false)
+  const [isPublished, setIsPublished] = useState(false)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [activeCommentId, setActiveCommentId] = useState<Comment['id'] | null>(null)
   const [jumpTo, setJumpTo] = useState<{ from: number; to: number; nonce: number } | null>(null)
@@ -61,6 +64,7 @@ export default function DocumentPage() {
         setTitle(d.title)
         setContent(d.content)
         setFolderId(d.folderId ?? null)
+        setIsPublished(!!d.published)
         setFolders(f)
       })
       .catch(() => setIsError(true))
@@ -205,6 +209,7 @@ export default function DocumentPage() {
           </Button>
           <Button onClick={() => setSidePanel(sidePanel === 'comments' ? null : 'comments')}>Comments</Button>
           <Button onClick={() => setSidePanel(sidePanel === 'history' ? null : 'history')}>History</Button>
+          <Button onClick={() => setShowPublish(true)}>{isPublished ? 'Published' : 'Publish'}</Button>
           <button onClick={deleteDoc} className="text-sm text-red-600 hover:text-red-800">
             Delete
           </button>
@@ -245,6 +250,9 @@ export default function DocumentPage() {
           </aside>
         )}
       </div>
+      {showPublish && (
+        <PublishDialog docId={docId} onClose={() => setShowPublish(false)} onChange={setIsPublished} />
+      )}
     </div>
   )
 }

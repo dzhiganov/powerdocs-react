@@ -16,6 +16,8 @@ export interface Doc {
   folderId?: number | null
   wordCount?: number
   unreadComments?: number
+  published?: boolean
+  slug?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -44,4 +46,11 @@ export interface Comment {
   status: 'open' | 'resolved'
   createdAt: string
   author: CommentAuthor
+}
+
+export interface PublicDoc {
+  title: string
+  content: string
+  updatedAt: string
+  author: string
 }
