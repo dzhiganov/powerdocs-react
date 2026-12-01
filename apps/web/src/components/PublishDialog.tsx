@@ -28,7 +28,7 @@ export default function PublishDialog({ docId, onClose, onChange }: Props) {
     setIsBusy(true)
     setError('')
     try {
-      const res = await fetch(`http://localhost:4300/api/docs/${docId}/${doc.published ? 'unpublish' : 'publish'}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}/${doc.published ? 'unpublish' : 'publish'}`, {
         method: 'POST',
         credentials: 'include',
       })

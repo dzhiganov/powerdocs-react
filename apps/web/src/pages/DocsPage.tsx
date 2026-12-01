@@ -67,7 +67,7 @@ export default function DocsPage() {
   async function deleteDoc(doc: Doc) {
     if (!window.confirm(`Delete "${doc.title}"?`)) return
     try {
-      const res = await fetch(`http://localhost:4300/api/docs/${doc.id}`, {
+      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${doc.id}`, {
         method: 'DELETE',
         credentials: 'include',
       })
