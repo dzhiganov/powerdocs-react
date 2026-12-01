@@ -1,0 +1,12 @@
+{
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter api exec prisma generate && pnpm --filter api build && pnpm --filter web build",
+  "outputDirectory": "apps/web/dist",
+  "functions": {
+    "api/index.ts": { "includeFiles": "apps/api/dist/**" }
+  },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
