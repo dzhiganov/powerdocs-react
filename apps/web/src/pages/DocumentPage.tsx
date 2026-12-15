@@ -2,7 +2,6 @@ import clsx from 'clsx'
 import _ from 'lodash'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api } from '../api'
 import Button from '../components/Button'
 import { FolderBadge } from '../components/DocCard'
 import { DocMeta, SaveIndicator } from '../components/EditorStatus'
@@ -12,14 +11,14 @@ import PrimaryButton from '../components/PrimaryButton'
 import PublishDialog from '../components/PublishDialog'
 import RevisionsPanel from '../components/RevisionsPanel'
 import { buildHighlights, CommentsPanel, useComments } from '../features/comments'
-import type { Comment, CommentColor } from '../features/comments'
+import type { Comment, CommentColor, CommentsState } from '../features/comments'
 import { useToast } from '../hooks/useToast'
-import { useStore } from '../store'
-import type { Doc, Folder } from '../types'
+import { useAppDispatch, useAppSelector } from '../store'
+import { clearCurrentDoc, createDoc, deleteDoc, fetchDoc, saveDoc, unpublishDoc } from '../store/docsSlice'
+import { fetchFolders } from '../store/foldersSlice'
+import { EditorMode, setEditorMode, setSidePanel, SidePanel } from '../store/uiSlice'
+import type { Doc } from '../types'
 import { countWords } from '../utils'
-
-type Mode = 'edit' | 'split' | 'preview'
-type SidePanel = 'comments' | 'history' | null
 
 const FORMAT_BUTTONS: { kind: FormatKind; label: string; title: string; className?: string }[] = [
   { kind: 'bold', label: 'B', title: 'Bold', className: 'font-bold' },
@@ -54,8 +53,8 @@ function FormatToolbar({ onFormat, disabled }: { onFormat: (kind: FormatKind) =>
   )
 }
 
-function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
-  const options: { value: Mode; label: string }[] = [
+function ModeSwitch({ mode, onChange }: { mode: EditorMode; onChange: (mode: EditorMode) => void }) {
+  const options: { value: EditorMode; label: string }[] = [
     { value: 'edit', label: 'Edit' },
     { value: 'split', label: 'Split' },
     { value: 'preview', label: 'Preview' },
@@ -109,38 +108,57 @@ function DeleteConfirm({ title, onCancel, onConfirm }: { title: string; onCancel
 export default function DocumentPage() {
   const { id } = useParams()
   const docId = Number(id)
+  const dispatch = useAppDispatch()
+  const { current: doc, currentStatus } = useAppSelector((s) => s.docs)
+  const foldersStatus = useAppSelector((s) => s.folders.status)
+  const commentsState = useComments(docId)
+
+  useEffect(() => {
+    dispatch(fetchDoc(docId))
+    return () => {
+      dispatch(clearCurrentDoc())
+    }
+  }, [dispatch, docId])
+
+  useEffect(() => {
+    if (foldersStatus === 'idle') dispatch(fetchFolders())
+  }, [dispatch, foldersStatus])
+
+  if (currentStatus === 'failed') return <div className="p-8 text-red-600">This doc could not be loaded.</div>
+  if (!doc || doc.id !== docId) return <div className="p-8 text-gray-500">Loading doc...</div>
+
+  return <DocEditor key={docId} doc={doc} commentsState={commentsState} />
+}
+
+function DocEditor({ doc, commentsState }: { doc: Doc; commentsState: CommentsState }) {
+  const docId = doc.id
+  const dispatch = useAppDispatch()
+  const folders = useAppSelector((s) => s.folders.items)
+  const { editorMode: mode, sidePanel } = useAppSelector((s) => s.ui)
   const navigate = useNavigate()
   const { toast } = useToast()
   const editorRef = useRef<EditorHandle>(null)
 
-  // the doc and what is being edited
-  const [doc, setDoc] = useState<Doc | null>(null)
-  const [folders, setFolders] = useState<Folder[]>([])
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
-  const [folderId, setFolderId] = useState<number | null>(null)
-  const [isPublished, setIsPublished] = useState(false)
-  const [slug, setSlug] = useState<string | null>(null)
+  // what is being edited, starting from the loaded doc
+  const [title, setTitle] = useState(doc.title)
+  const [content, setContent] = useState(doc.content)
+  const [folderId, setFolderId] = useState<number | null>(doc.folderId ?? null)
+  const isPublished = !!doc.published
+  const slug = doc.slug
 
   // what is on screen
-  const [mode, setMode] = useState<Mode>('edit')
-  const [sidePanel, setSidePanel] = useState<SidePanel>('comments')
   const [showPublish, setShowPublish] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
   const [renaming, setRenaming] = useState(false)
-  const [revisionsKey, setRevisionsKey] = useState(0)
   const [restoredFrom, setRestoredFrom] = useState<{ title: string; content: string } | null>(null)
 
   // comments
   const [selection, setSelection] = useState<Selection | null>(null)
   const [activeCommentId, setActiveCommentId] = useState<Comment['id'] | null>(null)
   const [jumpTo, setJumpTo] = useState<{ from: number; to: number; nonce: number } | null>(null)
-  const commentsState = useComments(docId)
-  const commentColor = (useStore((s) => s.user?.commentColor) ?? 'yellow') as CommentColor
+  const commentColor = (useAppSelector((s) => s.auth.user?.commentColor) ?? 'yellow') as CommentColor
 
-  // loading and saving
-  const [isLoading, setIsLoading] = useState(true)
-  const [isError, setIsError] = useState(false)
+  // saving
   const [isSaving, setIsSaving] = useState(false)
   const [isDirty, setIsDirty] = useState(false)
   const [saveError, setSaveError] = useState(false)
@@ -150,43 +168,11 @@ export default function DocumentPage() {
   const latest = useRef({ title, content, folderId })
   latest.current = { title, content, folderId }
 
-  useEffect(() => {
-    setIsLoading(true)
-    setIsError(false)
-    Promise.all([
-      fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}`, { credentials: 'include' }).then((res) => {
-        if (!res.ok) throw new Error('not found')
-        return res.json() as Promise<Doc>
-      }),
-      api<Folder[]>('/folders'),
-    ])
-      .then(([d, f]) => {
-        setDoc(d)
-        setTitle(d.title)
-        setContent(d.content)
-        setFolderId(d.folderId ?? null)
-        setIsPublished(!!d.published)
-        setSlug(d.slug ?? null)
-        setFolders(f)
-      })
-      .catch(() => setIsError(true))
-      .finally(() => setIsLoading(false))
-  }, [docId])
-
   const save = useCallback(async () => {
     setIsSaving(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}`, {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(latest.current),
-      })
-      if (!res.ok) throw new Error('save failed')
-      const saved: Doc = await res.json()
-      setDoc(saved)
+      await dispatch(saveDoc({ id: docId, ...latest.current })).unwrap()
       setSavedAt(new Date())
-      setRevisionsKey((k) => k + 1)
       setSaveError(false)
       setIsDirty(false)
     } catch (err) {
@@ -195,7 +181,7 @@ export default function DocumentPage() {
     } finally {
       setIsSaving(false)
     }
-  }, [docId])
+  }, [dispatch, docId])
 
   const debouncedSave = useMemo(() => _.debounce(save, 1500), [save])
 
@@ -232,7 +218,7 @@ export default function DocumentPage() {
   function finishRenaming() {
     setRenaming(false)
     if (!title.trim()) {
-      setTitle(doc?.title ?? 'Untitled')
+      setTitle(doc.title)
     }
   }
 
@@ -308,10 +294,10 @@ export default function DocumentPage() {
 
   function activateComment(comment: Comment) {
     setActiveCommentId(comment.id)
-    setSidePanel('comments')
+    dispatch(setSidePanel('comments'))
     const range = highlights.find((h) => String(h.commentId) === String(comment.id))
     if (range) {
-      if (mode === 'preview') setMode('edit')
+      if (mode === 'preview') dispatch(setEditorMode('edit'))
       setJumpTo({ from: range.from, to: range.to, nonce: Date.now() })
     }
   }
@@ -319,7 +305,7 @@ export default function DocumentPage() {
   function onHighlightClick(commentId: string) {
     const found = commentsState.comments.find((c) => String(c.id) === commentId)
     setActiveCommentId(found?.id ?? null)
-    setSidePanel('comments')
+    dispatch(setSidePanel('comments'))
   }
 
   // step through the open comments with the buttons in the comments header
@@ -342,7 +328,7 @@ export default function DocumentPage() {
   }
 
   function toggleSidePanel(panel: Exclude<SidePanel, null>) {
-    setSidePanel(sidePanel === panel ? null : panel)
+    dispatch(setSidePanel(sidePanel === panel ? null : panel))
   }
 
   // publishing
@@ -358,48 +344,33 @@ export default function DocumentPage() {
 
   async function unpublish() {
     try {
-      const next = await api<Doc>(`/docs/${docId}/unpublish`, { method: 'POST' })
-      setIsPublished(!!next.published)
+      await dispatch(unpublishDoc(docId)).unwrap()
       toast('The doc is no longer public')
     } catch {
       toast('Could not unpublish', 'error')
     }
   }
 
-  function onPublishChange(published: boolean) {
-    setIsPublished(published)
-    // the slug is made when a doc is first published
-    api<Doc>(`/docs/${docId}`)
-      .then((d) => setSlug(d.slug ?? null))
-      .catch(() => {})
-  }
-
   // other actions
   async function duplicateDoc() {
     try {
-      const copy = await api<Doc>('/docs', {
-        method: 'POST',
-        body: { title: `${title} (copy)`, content, folderId },
-      })
+      const copy = await dispatch(createDoc({ title: `${title} (copy)`, content, folderId })).unwrap()
       navigate(`/docs/${copy.id}`)
     } catch {
       toast('Could not duplicate the doc', 'error')
     }
   }
 
-  async function deleteDoc() {
+  async function confirmDelete() {
     try {
       debouncedSave.cancel()
-      await api(`/docs/${docId}`, { method: 'DELETE' })
+      await dispatch(deleteDoc(docId)).unwrap()
       navigate('/')
     } catch {
       toast('Could not delete the doc', 'error')
       setShowDelete(false)
     }
   }
-
-  if (isLoading) return <div className="p-8 text-gray-500">Loading doc...</div>
-  if (isError || !doc) return <div className="p-8 text-red-600">This doc could not be loaded.</div>
 
   const folder = folders.find((f) => f.id === folderId)
   const words = countWords(content)
@@ -475,7 +446,7 @@ export default function DocumentPage() {
       <div className="flex items-center justify-between border-b border-gray-200 bg-gray-50 px-6 py-1.5 dark:border-gray-700 dark:bg-gray-800">
         <FormatToolbar onFormat={(kind) => editorRef.current?.format(kind)} disabled={!showEditor} />
         <div className="flex items-center gap-3">
-          <ModeSwitch mode={mode} onChange={setMode} />
+          <ModeSwitch mode={mode} onChange={(next) => dispatch(setEditorMode(next))} />
           <button onClick={copyMarkdown} className="text-sm text-gray-500 hover:text-gray-900 dark:hover:text-white">
             Copy markdown
           </button>
@@ -567,16 +538,14 @@ export default function DocumentPage() {
               />
             )}
             {sidePanel === 'history' && (
-              <RevisionsPanel docId={docId} refreshKey={revisionsKey} onRestore={restoreRevision} />
+              <RevisionsPanel docId={docId} onRestore={restoreRevision} />
             )}
           </aside>
         )}
       </div>
 
-      {showPublish && (
-        <PublishDialog docId={docId} onClose={() => setShowPublish(false)} onChange={onPublishChange} />
-      )}
-      {showDelete && <DeleteConfirm title={title} onCancel={() => setShowDelete(false)} onConfirm={deleteDoc} />}
+      {showPublish && <PublishDialog onClose={() => setShowPublish(false)} />}
+      {showDelete && <DeleteConfirm title={title} onCancel={() => setShowDelete(false)} onConfirm={confirmDelete} />}
     </div>
   )
 }

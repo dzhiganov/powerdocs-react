@@ -1,43 +1,29 @@
 import moment from 'moment'
-import { useEffect, useState } from 'react'
-import type { Doc, Revision } from '../types'
+import { useEffect } from 'react'
+import { useAppDispatch, useAppSelector } from '../store'
+import { clearSelectedRevision, fetchRevision, fetchRevisions } from '../store/revisionsSlice'
+import type { Revision } from '../types'
 import { formatDateTime } from '../utils'
 import Button from './Button'
 import PrimaryButton from './PrimaryButton'
 
 interface Props {
   docId: number
-  // bumped by the page after each save so the list stays current
-  refreshKey: number
   onRestore: (revision: { title: string; content: string }) => void
 }
 
-export default function RevisionsPanel({ docId, refreshKey, onRestore }: Props) {
-  const [current, setCurrent] = useState<Doc | null>(null)
-  const [revisions, setRevisions] = useState<Revision[]>([])
-  const [selected, setSelected] = useState<Revision | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isError, setIsError] = useState(false)
+export default function RevisionsPanel({ docId, onRestore }: Props) {
+  const dispatch = useAppDispatch()
+  const current = useAppSelector((s) => s.docs.current)
+  const { items: revisions, selected, status } = useAppSelector((s) => s.revisions)
 
+  // a save makes a new version, so load the list again after each one
   useEffect(() => {
-    setIsLoading(true)
-    Promise.all([
-      fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}`, { credentials: 'include' }).then((r) => r.json()),
-      fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}/revisions`, { credentials: 'include' }).then((r) => r.json()),
-    ])
-      .then(([doc, list]) => {
-        setCurrent(doc)
-        setRevisions(list)
-      })
-      .catch(() => setIsError(true))
-      .finally(() => setIsLoading(false))
-  }, [docId, refreshKey])
+    dispatch(fetchRevisions(docId))
+  }, [dispatch, docId, current?.updatedAt])
 
-  async function open(rev: Revision) {
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}/revisions/${rev.id}`, {
-      credentials: 'include',
-    })
-    if (res.ok) setSelected(await res.json())
+  function open(rev: Revision) {
+    dispatch(fetchRevision({ docId, id: rev.id }))
   }
 
   if (selected) {
@@ -45,7 +31,7 @@ export default function RevisionsPanel({ docId, refreshKey, onRestore }: Props) 
     return (
       <div className="flex h-full flex-col">
         <div className="mb-3 flex items-center justify-between">
-          <button onClick={() => setSelected(null)} className="text-sm text-blue-600 hover:underline">
+          <button onClick={() => dispatch(clearSelectedRevision())} className="text-sm text-blue-600 hover:underline">
             ← All versions
           </button>
           <span className="text-xs text-gray-500">{formatDateTime(selected.createdAt)}</span>
@@ -59,12 +45,12 @@ export default function RevisionsPanel({ docId, refreshKey, onRestore }: Props) 
             disabled={same}
             onClick={() => {
               onRestore({ title: selected.title, content: selected.content ?? '' })
-              setSelected(null)
+              dispatch(clearSelectedRevision())
             }}
           >
             Restore this version
           </PrimaryButton>
-          <Button onClick={() => setSelected(null)}>Cancel</Button>
+          <Button onClick={() => dispatch(clearSelectedRevision())}>Cancel</Button>
         </div>
         {same && <p className="mt-2 text-xs text-gray-500">This is the current version.</p>}
       </div>
@@ -74,8 +60,8 @@ export default function RevisionsPanel({ docId, refreshKey, onRestore }: Props) 
   return (
     <div>
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-gray-500">Versions</h2>
-      {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
-      {isError && <p className="text-sm text-red-600">Could not load versions.</p>}
+      {status === 'loading' && <p className="text-sm text-gray-500">Loading...</p>}
+      {status === 'failed' && <p className="text-sm text-red-600">Could not load versions.</p>}
       {current && (
         <p className="mb-3 text-xs text-gray-500">Current version saved {moment(current.updatedAt).fromNow()}</p>
       )}

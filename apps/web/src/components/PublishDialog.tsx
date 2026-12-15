@@ -1,41 +1,25 @@
 import moment from 'moment'
-import { useEffect, useState } from 'react'
-import type { Doc } from '../types'
+import { useState } from 'react'
+import { useAppDispatch, useAppSelector } from '../store'
+import { publishDoc, unpublishDoc } from '../store/docsSlice'
 
 interface Props {
-  docId: number
   onClose: () => void
-  onChange: (published: boolean) => void
 }
 
-export default function PublishDialog({ docId, onClose, onChange }: Props) {
-  const [doc, setDoc] = useState<Doc | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+export default function PublishDialog({ onClose }: Props) {
+  const dispatch = useAppDispatch()
+  const doc = useAppSelector((s) => s.docs.current)
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}`, { credentials: 'include' })
-      .then((res) => res.json())
-      .then(setDoc)
-      .catch(() => setError('Could not load the doc'))
-      .finally(() => setIsLoading(false))
-  }, [docId])
 
   async function toggle() {
     if (!doc) return
     setIsBusy(true)
     setError('')
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${docId}/${doc.published ? 'unpublish' : 'publish'}`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      if (!res.ok) throw new Error()
-      const next: Doc = await res.json()
-      setDoc(next)
-      onChange(!!next.published)
+      await dispatch(doc.published ? unpublishDoc(doc.id) : publishDoc(doc.id)).unwrap()
     } catch {
       setError('Something went wrong, try again')
     } finally {
@@ -63,7 +47,6 @@ export default function PublishDialog({ docId, onClose, onChange }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="mb-1 text-lg font-semibold">Publish</h2>
-        {isLoading && <p className="text-sm text-gray-500">Loading...</p>}
         {doc && (
           <>
             <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">

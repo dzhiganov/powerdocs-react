@@ -1,31 +1,25 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api } from '../api'
 import PrimaryButton from '../components/PrimaryButton'
-import { useStore } from '../store'
-import type { User } from '../types'
+import { useAppDispatch, useAppSelector } from '../store'
+import { clearAuthError, login } from '../store/authSlice'
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const setUser = useStore((s) => s.setUser)
+  const dispatch = useAppDispatch()
+  const { status, error } = useAppSelector((s) => s.auth)
+  const isSubmitting = status === 'loading'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    dispatch(clearAuthError())
+  }, [dispatch])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setError('')
-    setIsSubmitting(true)
-    try {
-      const user = await api<User>('/auth/login', { method: 'POST', body: { email, password } })
-      setUser(user)
-      navigate('/')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not log in')
-    } finally {
-      setIsSubmitting(false)
-    }
+    const result = await dispatch(login({ email, password }))
+    if (login.fulfilled.match(result)) navigate('/')
   }
 
   return (

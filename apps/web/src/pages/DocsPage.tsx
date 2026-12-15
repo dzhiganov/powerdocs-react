@@ -1,89 +1,67 @@
 import classNames from 'classnames'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../api'
 import Button from '../components/Button'
 import DocCard from '../components/DocCard'
 import PrimaryButton from '../components/PrimaryButton'
 import { useToast } from '../hooks/useToast'
-import { useStore } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { createDoc, deleteDoc, fetchDocs, updateDoc } from '../store/docsSlice'
+import { addFolder, deleteFolder, fetchFolders } from '../store/foldersSlice'
+import { setActiveFolder } from '../store/uiSlice'
 import type { Doc, Folder } from '../types'
 
 export default function DocsPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
-  const docs = useStore((s) => s.docs)
-  const setDocs = useStore((s) => s.setDocs)
-  const [folders, setFolders] = useState<Folder[]>([])
-  const [activeFolder, setActiveFolder] = useState<number | 'none' | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [isError, setIsError] = useState(false)
+  const dispatch = useAppDispatch()
+  const { items: docs, status } = useAppSelector((s) => s.docs)
+  const { items: folders, status: foldersStatus } = useAppSelector((s) => s.folders)
+  const activeFolder = useAppSelector((s) => s.ui.activeFolder)
   const [newFolder, setNewFolder] = useState('')
   const [addingFolder, setAddingFolder] = useState(false)
 
-  useEffect(() => {
-    setIsLoading(true)
-    Promise.all([api<Doc[]>('/docs'), api<Folder[]>('/folders')])
-      .then(([d, f]) => {
-        setDocs(d)
-        setFolders(f)
-      })
-      .catch(() => setIsError(true))
-      .finally(() => setIsLoading(false))
-  }, [setDocs])
+  const isLoading = status === 'loading' || foldersStatus === 'loading'
+  const isError = status === 'failed' || foldersStatus === 'failed'
 
-  async function createDoc() {
+  // always load the docs again here, the unread counts change
+  useEffect(() => {
+    dispatch(fetchDocs())
+    dispatch(fetchFolders())
+  }, [dispatch])
+
+  async function onCreateDoc() {
     try {
-      const doc = await api<Doc>('/docs', {
-        method: 'POST',
-        body: { title: 'Untitled', folderId: typeof activeFolder === 'number' ? activeFolder : null },
-      })
+      const folderId = typeof activeFolder === 'number' ? activeFolder : null
+      const doc = await dispatch(createDoc({ title: 'Untitled', folderId })).unwrap()
       navigate(`/docs/${doc.id}`)
     } catch {
       toast('Could not create the doc', 'error')
     }
   }
 
-  async function renameDoc(doc: Doc, title: string) {
-    setDocs(docs.map((d) => (d.id === doc.id ? { ...d, title } : d)))
-    await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${doc.id}`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, content: doc.content, folderId: doc.folderId ?? null }),
-    })
+  function onRenameDoc(doc: Doc, title: string) {
+    dispatch(updateDoc({ id: doc.id, title, content: doc.content, folderId: doc.folderId ?? null }))
   }
 
-  async function moveDoc(doc: Doc, folderId: number | null) {
-    setDocs(docs.map((d) => (d.id === doc.id ? { ...d, folderId } : d)))
-    await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${doc.id}`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: doc.title, content: doc.content, folderId }),
-    })
+  function onMoveDoc(doc: Doc, folderId: number | null) {
+    dispatch(updateDoc({ id: doc.id, title: doc.title, content: doc.content, folderId }))
   }
 
-  async function deleteDoc(doc: Doc) {
+  async function onDeleteDoc(doc: Doc) {
     if (!window.confirm(`Delete "${doc.title}"?`)) return
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/docs/${doc.id}`, {
-        method: 'DELETE',
-        credentials: 'include',
-      })
-      if (!res.ok) throw new Error('delete failed')
-      setDocs(docs.filter((d) => d.id !== doc.id))
+      await dispatch(deleteDoc(doc.id)).unwrap()
     } catch (err) {
       console.error(err)
     }
   }
 
-  async function addFolder() {
+  async function onAddFolder() {
     const name = newFolder.trim()
     if (!name) return
     try {
-      const folder = await api<Folder>('/folders', { method: 'POST', body: { name } })
-      setFolders([...folders, folder])
+      await dispatch(addFolder(name)).unwrap()
       setNewFolder('')
       setAddingFolder(false)
     } catch {
@@ -91,15 +69,9 @@ export default function DocsPage() {
     }
   }
 
-  async function deleteFolder(folder: Folder) {
+  function onDeleteFolder(folder: Folder) {
     if (!window.confirm(`Delete the folder "${folder.name}"? Its docs are kept.`)) return
-    await fetch(`${import.meta.env.VITE_API_URL}/api/folders/${folder.id}`, {
-      method: 'DELETE',
-      credentials: 'include',
-    })
-    setFolders(folders.filter((f) => f.id !== folder.id))
-    setDocs(docs.map((d) => (d.folderId === folder.id ? { ...d, folderId: null } : d)))
-    if (activeFolder === folder.id) setActiveFolder(null)
+    dispatch(deleteFolder(folder.id))
   }
 
   const visible = docs.filter((d) => {
@@ -118,24 +90,24 @@ export default function DocsPage() {
     <div className="mx-auto max-w-3xl px-6 py-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Docs</h1>
-        <PrimaryButton onClick={createDoc}>New doc</PrimaryButton>
+        <PrimaryButton onClick={onCreateDoc}>New doc</PrimaryButton>
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <button className={chip(activeFolder === null)} onClick={() => setActiveFolder(null)}>
+        <button className={chip(activeFolder === null)} onClick={() => dispatch(setActiveFolder(null))}>
           All
         </button>
-        <button className={chip(activeFolder === 'none')} onClick={() => setActiveFolder('none')}>
+        <button className={chip(activeFolder === 'none')} onClick={() => dispatch(setActiveFolder('none'))}>
           No folder
         </button>
         {folders.map((f) => (
           <span key={f.id} className="inline-flex items-center">
-            <button className={chip(activeFolder === f.id)} onClick={() => setActiveFolder(f.id)}>
+            <button className={chip(activeFolder === f.id)} onClick={() => dispatch(setActiveFolder(f.id))}>
               {f.name}
             </button>
             {activeFolder === f.id && (
               <button
-                onClick={() => deleteFolder(f)}
+                onClick={() => onDeleteFolder(f)}
                 aria-label={`Delete folder ${f.name}`}
                 className="ml-1 text-gray-400 hover:text-red-600"
               >
@@ -151,10 +123,10 @@ export default function DocsPage() {
               value={newFolder}
               placeholder="Folder name"
               onChange={(e) => setNewFolder(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addFolder()}
+              onKeyDown={(e) => e.key === 'Enter' && onAddFolder()}
               className="w-32 rounded border border-gray-300 px-2 py-1 text-sm dark:border-gray-600 dark:bg-gray-900"
             />
-            <Button onClick={addFolder}>Add</Button>
+            <Button onClick={onAddFolder}>Add</Button>
           </span>
         ) : (
           <button onClick={() => setAddingFolder(true)} className="text-sm text-blue-600 hover:underline">
@@ -170,7 +142,7 @@ export default function DocsPage() {
       )}
       <ul className="space-y-3">
         {visible.map((doc) => (
-          <DocCard key={doc.id} doc={doc} folders={folders} onRename={renameDoc} onDelete={deleteDoc} onMove={moveDoc} />
+          <DocCard key={doc.id} doc={doc} folders={folders} onRename={onRenameDoc} onDelete={onDeleteDoc} onMove={onMoveDoc} />
         ))}
       </ul>
     </div>

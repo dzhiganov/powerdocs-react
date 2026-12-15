@@ -1,9 +1,16 @@
+import { useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
-import { useStore } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { fetchDocs } from '../store/docsSlice'
 
 export default function Sidebar() {
-  const docs = useStore((s) => s.docs)
-  const open = useStore((s) => s.sidebarOpen)
+  const dispatch = useAppDispatch()
+  const { items: docs, status } = useAppSelector((s) => s.docs)
+  const open = useAppSelector((s) => s.ui.sidebarOpen)
+
+  useEffect(() => {
+    if (status === 'idle') dispatch(fetchDocs())
+  }, [dispatch, status])
 
   if (!open) return null
 

@@ -1,32 +1,25 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import PrimaryButton from '../components/PrimaryButton'
-import { useStore } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { clearAuthError, signup } from '../store/authSlice'
 
 export default function SignupPage() {
   const navigate = useNavigate()
-  const setUser = useStore((s) => s.setUser)
+  const dispatch = useAppDispatch()
+  const error = useAppSelector((s) => s.auth.error)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+
+  useEffect(() => {
+    dispatch(clearAuthError())
+  }, [dispatch])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setError('')
-    const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/signup`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password }),
-    })
-    const data = await res.json()
-    if (!res.ok) {
-      setError(data.error)
-      return
-    }
-    setUser(data)
-    navigate('/')
+    const result = await dispatch(signup({ name, email, password }))
+    if (signup.fulfilled.match(result)) navigate('/')
   }
 
   return (

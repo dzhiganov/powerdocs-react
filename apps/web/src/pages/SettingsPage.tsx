@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { api } from '../api'
 import { useToast } from '../hooks/useToast'
-import { useStore } from '../store'
+import { useAppDispatch, useAppSelector } from '../store'
+import { updateSettings } from '../store/authSlice'
 import type { User } from '../types'
 
 const COLORS = [
@@ -15,8 +15,8 @@ const COLORS = [
 const AVATARS = ['🙂', '🦊', '🐙', '🦉', '🌵', '🚀', '🎧', '🍋']
 
 export default function SettingsPage() {
-  const user = useStore((s) => s.user)
-  const setUser = useStore((s) => s.setUser)
+  const user = useAppSelector((s) => s.auth.user)
+  const dispatch = useAppDispatch()
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const { toast } = useToast()
@@ -24,12 +24,11 @@ export default function SettingsPage() {
   async function update(changes: Partial<Pick<User, 'commentColor' | 'avatar' | 'theme'>>) {
     setError('')
     try {
-      const next = await api<User>('/auth/settings', { method: 'PATCH', body: changes })
-      setUser(next)
+      await dispatch(updateSettings(changes)).unwrap()
       setSaved(true)
       setTimeout(() => setSaved(false), 1500)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save')
+      setError((err as Error).message ?? 'Could not save')
       toast('Settings were not saved', 'error')
     }
   }
