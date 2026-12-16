@@ -14,8 +14,8 @@ docker compose up -d          # Postgres on localhost:5442
 pnpm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
-pnpm --filter api db:migrate  # run the migrations
-pnpm --filter api db:seed     # demo user and sample docs
+pnpm --filter api migrate     # run the migrations
+pnpm --filter api seed        # demo user and sample docs
 pnpm dev                      # web and api together
 ```
 
@@ -31,8 +31,7 @@ Log in with `demo@powerdocs.local` and the password from `DEMO_PASSWORD` in `app
 | Variable         | What it is                              |
 | ---------------- | --------------------------------------- |
 | `DATABASE_URL`   | Postgres connection string              |
-| `JWT_SECRET`     | secret for the session cookie           |
-| `SESSION_SECRET` | secret for signing the cookie           |
+| `JWT_SECRET`     | secret for signing the session cookie   |
 | `PORT`           | API port, 4300 by default               |
 | `CORS_ORIGIN`    | where the web app runs                  |
 
